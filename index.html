@@ -59,6 +59,15 @@
 
   <!-- フィード -->
   <section id="view-feed" class="mt-4 space-y-4">
+    <div id="postBox"></div>
+    <div class="flex gap-1.5 flex-wrap" id="feedChips">
+      <button data-cat="all" class="chip bg-orange-500 text-white">すべて</button>
+      <button data-cat="里親募集" class="chip bg-orange-100 text-stone-600">🏠 里親募集</button>
+      <button data-cat="譲渡会" class="chip bg-orange-100 text-stone-600">🎪 譲渡会</button>
+      <button data-cat="サンクス" class="chip bg-orange-100 text-stone-600">💌 サンクス</button>
+      <button data-cat="日常" class="chip bg-orange-100 text-stone-600">🐾 日常</button>
+      <button data-cat="お知らせ" class="chip bg-orange-100 text-stone-600">📣 お知らせ</button>
+    </div>
     <div id="feedList" class="space-y-4">
       <p class="text-center text-sm text-stone-400 py-10">読み込み中…🐾</p>
     </div>
@@ -176,6 +185,7 @@ const state = {
   cats: [], orgs: [], items: [], updates: [], thanks: [],
   followCounts: {}, myFollows: new Set(),
   feed: [], searchFilter: 'all', tab: 'feed', loaded: false,
+  igPosts: [], feedFilter: 'all',
 };
 const orgById = id => state.orgs.find(o => o.id === id);
 const catById = id => state.cats.find(c => c.id === id);
@@ -211,19 +221,21 @@ function toast(msg) {
 
 /* ---------- データ読み込み ---------- */
 async function loadAll() {
-  const [cats, orgs, items, updates, thanks, counts] = await Promise.all([
+  const [cats, orgs, items, updates, thanks, counts, igPosts] = await Promise.all([
     sb.from('cats').select('id, organization_id, name, species, sex, age_text, color_pattern, message, personality, medical_notes, next_medical_date, image_url, video_url, is_kitten, is_urgent, status, target_amount, current_amount, created_at').eq('is_public', true).order('created_at', { ascending: false }),
     sb.from('organizations').select('id, name, slug, delivery_type, amazon_wishlist_url').order('name'),
     sb.from('wishlist_items').select('id, title, description, target_quantity, current_quantity, is_urgent, image_url, cat_image_url, cat_id, category, organization_id, created_at').eq('status', 'active').order('created_at', { ascending: false }),
     sb.from('cat_updates').select('id, cat_id, message, image_url, video_url, created_at').order('created_at', { ascending: false }).limit(60),
     sb.from('activity_logs').select('id, title, details, content, image_url, volunteer_name, cat_id, organization_id, created_at').eq('type', 'donation').eq('status', 'approved').order('created_at', { ascending: false }).limit(60),
     sb.from('cat_follow_counts').select('cat_id, follow_count'),
+    sb.from('feed_posts').select('id, user_id, display_name, category, ig_url, created_at').order('created_at', { ascending: false }).limit(100),
   ]);
   state.cats = cats.data || [];
   state.orgs = orgs.data || [];
   state.items = items.data || [];
   state.updates = updates.data || [];
   state.thanks = thanks.data || [];
+  state.igPosts = igPosts.data || [];
   state.followCounts = {};
   (counts.data || []).forEach(r => { state.followCounts[r.cat_id] = r.follow_count; });
   state.loaded = true;
@@ -262,6 +274,10 @@ function buildFeed() {
   // サンクス報告
   state.thanks.forEach(t => {
     posts.push({ type: 'thanks', time: t.created_at, log: t, cat: t.cat_id ? catById(t.cat_id) : null, org: orgById(t.organization_id) });
+  });
+  // みんなの投稿（Instagram紹介）
+  state.igPosts.forEach(p => {
+    posts.push({ type: 'ig', time: p.created_at, post: p });
   });
   posts.sort((a, b) => new Date(b.time) - new Date(a.time));
   state.feed = posts;
@@ -337,9 +353,38 @@ if (!state.feed.length) {
 wrap.innerHTML = '<div class="card p-8 text-center"><p class="text-4xl mb-2">🐾</p><p class="font-bold mb-1">まだ投稿がありません</p><p class="text-[.82rem] text-stone-500">物資の募集や近況が公開されると、ここに自動で流れます。</p></div>';
 return;
 }
-wrap.innerHTML = state.feed.map(postCardHtml).join('');
+const list = state.feedFilter === 'all' ? state.feed : state.feed.filter(p => postCategoryOf(p) === state.feedFilter);
+if (!list.length) {
+wrap.innerHTML = '<div class="card p-8 text-center"><p class="text-4xl mb-2">🐾</p><p class="font-bold mb-1">このカテゴリの投稿はまだありません</p><p class="text-[.82rem] text-stone-500">ログインすると、Instagramの投稿を紹介できます。</p></div>';
+return;
+}
+wrap.innerHTML = list.map(postCardHtml).join('');
 }
 function postCardHtml(p) {
+if (p.type === 'ig') {
+const post = p.post;
+const parsed = parseIgUrl(post.ig_url);
+const meta = IG_CATEGORIES[post.category] || IG_CATEGORIES['お知らせ'];
+const canDelete = state.user && (state.user.id === post.user_id || isAdminUser());
+const embed = parsed ? `<iframe src="https://www.instagram.com/${parsed.kind}/${parsed.code}/embed" class="w-full mt-3 border-0" style="height:600px; background:#fff;" loading="lazy" scrolling="no" title="Instagram投稿"></iframe>` : '';
+return `<article class="card overflow-hidden fade-in">
+<div class="flex items-center gap-2.5 px-4 pt-3.5">
+<span class="w-10 h-10 rounded-full bg-orange-100 flex items-center justify-center text-lg">📸</span>
+<div class="min-w-0 flex-1">
+<p class="text-[.9rem] leading-tight truncate font-black">${esc(post.display_name)}</p>
+<p class="text-[.72rem] text-stone-400 leading-tight">Instagramの投稿 ・ ${timeAgo(post.created_at)}</p>
+</div>
+<span class="chip ${meta.cls}">${meta.emoji} ${esc(post.category)}</span>
+</div>
+${embed}
+<div class="px-4 py-3.5">
+<div class="flex items-center gap-2">
+<a class="exit-btn primary flex-1" href="${esc(post.ig_url)}" target="_blank" rel="noopener">Instagramで見る・連絡する</a>
+${canDelete ? `<button class="text-[.72rem] font-bold text-stone-400 border border-stone-200 rounded-full px-3 py-2 bg-white" onclick="deleteFeedPost('${post.id}')">削除</button>` : ''}
+</div>
+${parsed ? '' : '<p class="text-[.75rem] text-stone-400 mt-2">埋め込み表示できない形式のURLでした。ボタンからInstagramでご覧ください。</p>'}
+</div></article>`;
+}
 if (p.type === 'recruit') {
 const cat = p.cat;
 return `<article class="card overflow-hidden fade-in">
@@ -400,6 +445,97 @@ ${p.cat? `<div class="flex items-center gap-3 mt-3">${followBtnHtml(p.cat)}${sha
 <div class="mt-3">${exitsHtml(p.cat, 'supplies')}</div>`:
 `<div class="mt-3"><a class="exit-btn w-full" href="${NEKONOTE_THANKS}" target="_blank" rel="noopener">💌 サンクスボードを見る</a></div>`}
 </div></article>`;
+}
+
+/* ---------- みんなの投稿（Instagram紹介） ---------- */
+const IG_CATEGORIES = {
+  '里親募集': { emoji: '🏠', cls: 'bg-rose-100 text-rose-600' },
+  '譲渡会': { emoji: '🎪', cls: 'bg-violet-100 text-violet-700' },
+  'サンクス': { emoji: '💌', cls: 'bg-pink-100 text-pink-600' },
+  '日常': { emoji: '🐾', cls: 'bg-sky-100 text-sky-700' },
+  'お知らせ': { emoji: '📣', cls: 'bg-amber-100 text-amber-700' },
+};
+function isAdminUser() {
+  return !!(state.user && state.user.app_metadata && state.user.app_metadata.role === 'admin');
+}
+function parseIgUrl(url) {
+  const m = String(url || '').match(/instagram\.com\/(p|reel|reels)\/([A-Za-z0-9_-]+)/);
+  if (!m) return null;
+  return { kind: m[1] === 'p' ? 'p' : 'reel', code: m[2] };
+}
+function postCategoryOf(p) {
+  if (p.type === 'ig') return p.post.category;
+  if (p.type === 'recruit') return '里親募集';
+  if (p.type === 'thanks') return 'サンクス';
+  return null;
+}
+function renderPostBox() {
+  const box = document.getElementById('postBox');
+  if (!box) return;
+  if (!state.user) {
+    box.innerHTML = `<div class="card p-4 text-center fade-in">
+<p class="font-black text-[.95rem] mb-1">📣 あなたのInstagram投稿も載せられます</p>
+<p class="text-[.8rem] text-stone-500 leading-relaxed mb-3">里親募集・譲渡会・サンクスのお知らせを、<br>URLを貼るだけでここに紹介できます。</p>
+<button class="brand-bg text-white font-bold rounded-full px-6 py-2 text-sm" onclick="openAuth()">ログイン / 新規登録</button>
+</div>`;
+    return;
+  }
+  const savedName = localStorage.getItem('nyan_poster_name') || '';
+  box.innerHTML = `<div class="card p-4 fade-in">
+<p class="font-black text-[.95rem] mb-1">📣 Instagram投稿を紹介する</p>
+<p class="text-[.76rem] text-stone-500 leading-relaxed mb-3">カテゴリを選んで、Instagramの投稿URLを貼るだけ。あとのやり取りはInstagramのDMでどうぞ。</p>
+<label class="text-xs font-bold text-stone-500">表示名（団体名・お名前）</label>
+<input id="postName" type="text" maxlength="30" value="${esc(savedName)}" placeholder="例：保護猫シェルター〇〇" class="w-full border border-orange-200 rounded-xl px-3.5 py-2.5 text-sm mt-1 mb-3 bg-[#FFF9F0] outline-none focus:ring-2 focus:ring-orange-200">
+<label class="text-xs font-bold text-stone-500">カテゴリ</label>
+<select id="postCategory" class="w-full border border-orange-200 rounded-xl px-3.5 py-2.5 text-sm mt-1 mb-3 bg-[#FFF9F0] outline-none focus:ring-2 focus:ring-orange-200">
+${Object.keys(IG_CATEGORIES).map(c => `<option value="${c}">${IG_CATEGORIES[c].emoji} ${c}</option>`).join('')}
+</select>
+<label class="text-xs font-bold text-stone-500">Instagramの投稿URL</label>
+<input id="postUrl" type="url" inputmode="url" placeholder="https://www.instagram.com/p/…" class="w-full border border-orange-200 rounded-xl px-3.5 py-2.5 text-sm mt-1 mb-3 bg-[#FFF9F0] outline-none focus:ring-2 focus:ring-orange-200">
+<button id="postSubmitBtn" class="brand-bg text-white font-bold rounded-xl w-full py-2.5 text-sm" onclick="submitFeedPost()">投稿する</button>
+</div>`;
+  const pending = localStorage.getItem('nyan_pending_ig');
+  if (pending) {
+    const urlInput = document.getElementById('postUrl');
+    if (urlInput) { urlInput.value = pending; box.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+    localStorage.removeItem('nyan_pending_ig');
+  }
+}
+async function submitFeedPost() {
+  if (!state.user) { openAuth(); return; }
+  const name = document.getElementById('postName').value.trim();
+  const category = document.getElementById('postCategory').value;
+  const url = document.getElementById('postUrl').value.trim();
+  if (!name) { toast('表示名を入力してください'); return; }
+  if (!parseIgUrl(url)) { toast('Instagramの投稿URLを貼ってください'); return; }
+  const btn = document.getElementById('postSubmitBtn');
+  btn.disabled = true; btn.textContent = '投稿中…';
+  const { error } = await sb.from('feed_posts').insert([{ user_id: state.user.id, display_name: name, category, ig_url: url }]);
+  btn.disabled = false; btn.textContent = '投稿する';
+  if (error) { toast('投稿できませんでした：' + error.message); return; }
+  localStorage.setItem('nyan_poster_name', name);
+  document.getElementById('postUrl').value = '';
+  const { data } = await sb.from('feed_posts').select('id, user_id, display_name, category, ig_url, created_at').order('created_at', { ascending: false }).limit(100);
+  state.igPosts = data || [];
+  buildFeed();
+  state.feedFilter = 'all';
+  syncFeedChips();
+  renderFeed();
+  toast('投稿しました 📣');
+}
+async function deleteFeedPost(id) {
+  if (!confirm('この投稿を削除しますか？')) return;
+  const { error } = await sb.from('feed_posts').delete().eq('id', id);
+  if (error) { toast('削除できませんでした：' + error.message); return; }
+  state.igPosts = state.igPosts.filter(p => p.id !== id);
+  buildFeed();
+  rerenderCurrent();
+  toast('削除しました');
+}
+function syncFeedChips() {
+  document.querySelectorAll('#feedChips button').forEach(x => {
+    x.className = 'chip ' + (x.dataset.cat === state.feedFilter ? 'bg-orange-500 text-white' : 'bg-orange-100 text-stone-600');
+  });
 }
 
 /* ---------- 猫ページ ---------- */
@@ -524,6 +660,11 @@ state.searchFilter = b.dataset.filter;
 document.querySelectorAll('#searchChips button').forEach(x => { x.className = 'chip ' + (x === b? 'bg-orange-500 text-white': 'bg-orange-100 text-stone-600');});
 renderSearch();
 }));
+document.querySelectorAll('#feedChips button').forEach(b => b.addEventListener('click', () => {
+state.feedFilter = b.dataset.cat;
+syncFeedChips();
+renderFeed();
+}));
 
 /* ---------- フォロー ---------- */
 async function toggleFollow(catId) {
@@ -603,6 +744,7 @@ sb.auth.onAuthStateChange(async (_event, session) => {
 if (_event === 'PASSWORD_RECOVERY') { openAuth(); document.getElementById('newPassBox').classList.remove('hidden'); authMsg('新しいパスワードを入力してください', true);}
 state.user = session? session.user: null;
 syncAuthUi();
+renderPostBox();
 await loadMyFollows();
 rerenderCurrent();
 });
@@ -610,7 +752,7 @@ rerenderCurrent();
 /* ---------- 法務 ---------- */
 const LEGAL = {
 terms: { title: '利用規約', body: `
-<p><strong>第1条（サービス内容）</strong><br>にゃんスタグラムは、保護動物団体の活動（物資の募集、近況報告、支援へのお礼など）を集約して表示し、支援を希望する方と団体・保護猫をつなぐ情報提供サービスです。掲載内容は、連携サービス（RescuCat / RescueOps / Nekonote）に登録された情報をもとに自動で表示されます。運営は「保護ねこ支援 RescuCat 運営事務局」（以下「当運営」）が行います。</p>
+<p><strong>第1条（サービス内容）</strong><br>にゃんスタグラムは、保護動物団体の活動（物資の募集、近況報告、支援へのお礼など）を集約して表示し、支援を希望する方と団体・保護猫をつなぐ情報提供サービスです。掲載内容は、連携サービス（RescuCat / RescueOps / Nekonote）に登録された情報をもとに自動で表示されます。運営は「保護ねこ支援 RescuCat 運営事務局」（以下「当運営」）が行います。また、ログインした利用者が自身のInstagram投稿のURLを登録した場合、その投稿が本サービス上に紹介表示されます。紹介される投稿の内容については、投稿した利用者が責任を負うものとします。</p>
 <p><strong>第2条（当運営の立場）</strong><br>物資の寄付・支援金の支払い・里親応募は、支援者と団体の間（または連携サービス上）で直接行われるものであり、当運営はその当事者となりません。掲載情報の正確性は登録団体の責任とし、個別の取引・譲渡に関するトラブルについて当運営は責任を負いません。</p>
 <p><strong>第3条（アカウントとフォロー）</strong><br>フォロー機能の利用にはアカウント登録が必要です。アカウントは連携サービスと共通です。利用者は、自己の責任でアカウント情報を管理するものとします。</p>
 <p><strong>第4条（禁止事項）</strong><br>虚偽情報の登録、営利・転売目的での利用、他者の権利の侵害、掲載された連絡先・住所の目的外利用、その他当運営が不適切と判断する行為を禁止します。</p>
@@ -646,8 +788,10 @@ state.user = session? session.user: null;
 syncAuthUi();
 await loadAll();
 await loadMyFollows();
-renderFeed();
 const params = new URLSearchParams(location.search);
+if (params.get('ig')) localStorage.setItem('nyan_pending_ig', params.get('ig'));
+renderFeed();
+renderPostBox();
 if (params.get('cat')) {
 const cat = catById(params.get('cat'));
 if (cat) { renderCatPage(cat); return;}
