@@ -492,6 +492,7 @@ ${Object.keys(IG_CATEGORIES).map(c => `<option value="${c}">${IG_CATEGORIES[c].e
 </select>
 <label class="text-xs font-bold text-stone-500">Instagramの投稿URL</label>
 <input id="postUrl" type="url" inputmode="url" placeholder="https://www.instagram.com/p/…" class="w-full border border-orange-200 rounded-xl px-3.5 py-2.5 text-sm mt-1 mb-3 bg-[#FFF9F0] outline-none focus:ring-2 focus:ring-orange-200">
+<p class="text-[.72rem] text-stone-400 leading-relaxed mb-3">※ 紹介できるのは、あなた自身（自団体）の投稿だけです。他の方の投稿を無断で載せるのはご遠慮ください。</p>
 <button id="postSubmitBtn" class="brand-bg text-white font-bold rounded-xl w-full py-2.5 text-sm" onclick="submitFeedPost()">投稿する</button>
 </div>`;
   const pending = localStorage.getItem('nyan_pending_ig');
