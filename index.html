@@ -507,10 +507,12 @@ async function submitFeedPost() {
   const category = document.getElementById('postCategory').value;
   const url = document.getElementById('postUrl').value.trim();
   if (!name) { toast('表示名を入力してください'); return; }
-  if (!parseIgUrl(url)) { toast('Instagramの投稿URLを貼ってください'); return; }
+  const parsed = parseIgUrl(url);
+  if (!parsed) { toast('Instagramの投稿URLを貼ってください'); return; }
+  const canonicalUrl = 'https://www.instagram.com/' + parsed.kind + '/' + parsed.code + '/';
   const btn = document.getElementById('postSubmitBtn');
   btn.disabled = true; btn.textContent = '投稿中…';
-  const { error } = await sb.from('feed_posts').insert([{ user_id: state.user.id, display_name: name, category, ig_url: url }]);
+  const { error } = await sb.from('feed_posts').insert([{ user_id: state.user.id, display_name: name, category, ig_url: canonicalUrl }]);
   btn.disabled = false; btn.textContent = '投稿する';
   if (error) { toast('投稿できませんでした：' + error.message); return; }
   localStorage.setItem('nyan_poster_name', name);
