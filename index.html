@@ -72,10 +72,10 @@
       <p class="text-center text-sm text-stone-400 py-10">読み込み中…🐾</p>
     </div>
     <footer class="pt-6 pb-2 text-center space-y-2">
-      <p class="text-[.72rem] text-stone-400">にゃんスタグラムは保護ねこ支援の入口です。<br>物資支援は Nekonote、支援金と里親応募は RescuCat へつながります。</p>
+      <p class="text-[.72rem] text-stone-400">にゃんスタグラムは保護ねこ支援の入口です。<br>物資支援は にゃんボックス、支援金と里親応募は RescuCat へつながります。</p>
       <div class="flex justify-center gap-2 flex-wrap" data-sister-sites>
         <a href="https://rescue-cat-app.pages.dev/" class="px-3 py-1.5 rounded-full bg-white border border-stone-200 text-stone-600 text-[.75rem]">🐾 RescuCat・支援金</a>
-        <a href="https://nekonote-support.pages.dev/wishlist" class="px-3 py-1.5 rounded-full bg-white border border-stone-200 text-stone-600 text-[.75rem]">📦 Nekonote・物資支援</a>
+        <a href="https://nekonote-support.pages.dev/wishlist" class="px-3 py-1.5 rounded-full bg-white border border-stone-200 text-stone-600 text-[.75rem]">📦 にゃんボックス・物資支援</a>
         <a href="https://rescue-ops.netlify.app/" class="px-3 py-1.5 rounded-full bg-white border border-stone-200 text-stone-600 text-[.75rem]">📋 RescueOps・団体運営</a>
         <span class="px-3 py-1.5 rounded-full bg-amber-100 text-amber-700 font-bold text-[.75rem]">🐱 にゃんスタ（今ここ）</span>
       </div>
@@ -140,7 +140,7 @@
       <p class="font-black text-lg">🐾 ログイン</p>
       <button class="text-stone-400 text-xl" onclick="closeAuth()">×</button>
     </div>
-    <p class="text-[.78rem] text-stone-500 mb-4">RescuCat / Nekonote と同じアカウントが使えます。</p>
+    <p class="text-[.78rem] text-stone-500 mb-4">RescuCat / にゃんボックス と同じアカウントが使えます。</p>
     <label class="text-xs font-bold text-stone-500">メールアドレス</label>
     <input id="authEmail" type="email" autocomplete="email" class="w-full border border-orange-200 rounded-xl px-3.5 py-2.5 text-sm mt-1 mb-3 bg-[#FFF9F0] outline-none focus:ring-2 focus:ring-orange-200">
     <label class="text-xs font-bold text-stone-500">パスワード</label>
@@ -417,7 +417,7 @@ ${img? `<img src="${esc(img)}" alt="" class="w-full aspect-[4/3] object-cover mt
 ${rows}
 ${first.description? `<p class="text-[.82rem] text-stone-500 leading-relaxed mt-1">${esc(first.description)}</p>`: ''}
 ${p.cat? `<div class="flex items-center gap-3 mt-3">${followBtnHtml(p.cat)}${shareBtnsHtml(p.cat, p.org)}</div>`: ''}
-<div class="mt-3"><a class="exit-btn primary w-full" href="${wishlistFor(p.cat ? p.cat.id : null, p.org ? p.org.id : null)}" target="_blank" rel="noopener">📦 Nekonoteで物資を送る</a></div>
+<div class="mt-3"><a class="exit-btn primary w-full" href="${wishlistFor(p.cat ? p.cat.id : null, p.org ? p.org.id : null)}" target="_blank" rel="noopener">📦 にゃんボックスで物資を送る</a></div>
 </div></article>`;
 }
 if (p.type === 'update') {
@@ -572,7 +572,7 @@ ${info.map(([k, v]) => `<p class="text-[.82rem]"><span class="font-bold text-sto
 </article>
 ${myItems.length? `<div class="card mt-4 p-4"><p class="font-black mb-2">📦 この子への物資募集</p>
 ${myItems.map(i => `<p class="text-[.86rem] py-1 border-b border-orange-50 last:border-0">${esc(i.title)} <span class="text-stone-400 text-[.76rem]">${i.current_quantity || 0}/${i.target_quantity || 0}個</span></p>`).join('')}
-<a class="exit-btn primary w-full mt-3" href="${wishlistFor(cat.id, null)}" target="_blank" rel="noopener">📦 Nekonoteで物資を送る</a></div>`: ''}
+<a class="exit-btn primary w-full mt-3" href="${wishlistFor(cat.id, null)}" target="_blank" rel="noopener">📦 にゃんボックスで物資を送る</a></div>`: ''}
 ${myUpdates.length || myThanks.length? `<div class="mt-4 space-y-4">
 ${myUpdates.map(u => postCardHtml({ type: 'update', time: u.created_at, update: u, cat, org})).join('')}
 ${myThanks.map(t => postCardHtml({ type: 'thanks', time: t.created_at, log: t, cat, org})).join('')}</div>`: ''}`;
@@ -755,14 +755,14 @@ rerenderCurrent();
 /* ---------- 法務 ---------- */
 const LEGAL = {
 terms: { title: '利用規約', body: `
-<p><strong>第1条（サービス内容）</strong><br>にゃんスタグラムは、保護動物団体の活動（物資の募集、近況報告、支援へのお礼など）を集約して表示し、支援を希望する方と団体・保護猫をつなぐ情報提供サービスです。掲載内容は、連携サービス（RescuCat / RescueOps / Nekonote）に登録された情報をもとに自動で表示されます。運営は「保護ねこ支援 RescuCat 運営事務局」（以下「当運営」）が行います。また、ログインした利用者が自身のInstagram投稿のURLを登録した場合、その投稿が本サービス上に紹介表示されます。紹介される投稿の内容については、投稿した利用者が責任を負うものとします。</p>
+<p><strong>第1条（サービス内容）</strong><br>にゃんスタグラムは、保護動物団体の活動（物資の募集、近況報告、支援へのお礼など）を集約して表示し、支援を希望する方と団体・保護猫をつなぐ情報提供サービスです。掲載内容は、連携サービス（RescuCat / RescueOps / にゃんボックス）に登録された情報をもとに自動で表示されます。運営は「保護ねこ支援 RescuCat 運営事務局」（以下「当運営」）が行います。また、ログインした利用者が自身のInstagram投稿のURLを登録した場合、その投稿が本サービス上に紹介表示されます。紹介される投稿の内容については、投稿した利用者が責任を負うものとします。</p>
 <p><strong>第2条（当運営の立場）</strong><br>物資の寄付・支援金の支払い・里親応募は、支援者と団体の間（または連携サービス上）で直接行われるものであり、当運営はその当事者となりません。掲載情報の正確性は登録団体の責任とし、個別の取引・譲渡に関するトラブルについて当運営は責任を負いません。</p>
 <p><strong>第3条（アカウントとフォロー）</strong><br>フォロー機能の利用にはアカウント登録が必要です。アカウントは連携サービスと共通です。利用者は、自己の責任でアカウント情報を管理するものとします。</p>
 <p><strong>第4条（禁止事項）</strong><br>虚偽情報の登録、営利・転売目的での利用、他者の権利の侵害、掲載された連絡先・住所の目的外利用、その他当運営が不適切と判断する行為を禁止します。</p>
 <p><strong>第5条（アフィリエイトについて）</strong><br>本サービスおよび連携先のリンクには、アフィリエイトリンクが含まれる場合があります。その場合でも、リンク先での購入価格に追加の負担が生じることはありません。</p>
 <p><strong>第6条（免責・準拠法）</strong><br>当運営は、本サービスの利用により生じた損害について、当運営の故意または重過失による場合を除き、責任を負いません。本規約は日本法に準拠します。</p>`},
 privacy: { title: 'プライバシーポリシー', body: `
-<p>保護ねこ支援 RescuCat 運営事務局（以下「当運営」）は、当運営が提供する RescuCat / RescueOps / Nekonote / にゃんスタグラム（以下「本サービス群」）における利用者の個人情報の取り扱いについて、以下のとおり定めます。</p>
+<p>保護ねこ支援 RescuCat 運営事務局（以下「当運営」）は、当運営が提供する RescuCat / RescueOps / にゃんボックス / にゃんスタグラム（以下「本サービス群」）における利用者の個人情報の取り扱いについて、以下のとおり定めます。</p>
 <p><strong>1. 取得する情報</strong><br>アカウント情報（メールアドレス等）、団体情報（団体名・担当者名・連絡先・送付先住所）、ボランティア名簿情報（団体が登録する氏名・連絡先等）、応募・問い合わせ情報（氏名・メールアドレス・電話番号・住所・応募内容）、支援に関する情報（支援金額・対象の猫・決済の完了状況。クレジットカード番号等の決済情報は決済事業者 Stripe が処理し、当運営は保持しません）、アクセスログ等を取得します。</p>
 <p><strong>2. 利用目的</strong><br>本サービス群の提供、本人確認、連絡、里親応募・問い合わせの対象団体への取り次ぎ、支援金の集計および団体への払い出し、お問い合わせ対応、不正利用の防止、サービス改善のために利用します。</p>
 <p><strong>3. 第三者への提供</strong><br>里親応募・問い合わせ情報は、応募先の保護団体に提供します。物資の送付先住所は、支援を申し出た支援者に限り、送付手続きのために表示します。法令に基づく場合を除き、上記以外の第三者提供は本人の同意なく行いません。</p>
