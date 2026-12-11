@@ -222,9 +222,9 @@ function toast(msg) {
 /* ---------- データ読み込み ---------- */
 async function loadAll() {
   const [cats, orgs, items, updates, thanks, counts, igPosts] = await Promise.all([
-    sb.from('cats').select('id, organization_id, name, species, sex, age_text, color_pattern, message, personality, medical_notes, next_medical_date, image_url, video_url, is_kitten, is_urgent, status, target_amount, current_amount, created_at').eq('is_public', true).order('created_at', { ascending: false }),
+    sb.from('cats').select('id, organization_id, name, species, sex, age_text, color_pattern, message, personality, medical_notes, next_medical_date, image_url, video_url, is_kitten, is_urgent, status, target_amount, current_amount, created_at').eq('is_public', true).order('created_at', { ascending: false }).limit(100),
     sb.from('organizations').select('id, name, slug, delivery_type, amazon_wishlist_url').order('name'),
-    sb.from('wishlist_items').select('id, title, description, target_quantity, current_quantity, is_urgent, image_url, cat_image_url, cat_id, category, organization_id, created_at').eq('status', 'active').order('created_at', { ascending: false }),
+    sb.from('wishlist_items').select('id, title, description, target_quantity, current_quantity, is_urgent, image_url, cat_image_url, cat_id, category, organization_id, created_at').eq('status', 'active').order('created_at', { ascending: false }).limit(100),
     sb.from('cat_updates').select('id, cat_id, message, image_url, video_url, created_at').order('created_at', { ascending: false }).limit(60),
     sb.from('activity_logs').select('id, title, details, content, image_url, volunteer_name, cat_id, organization_id, created_at').eq('type', 'donation').eq('status', 'approved').order('created_at', { ascending: false }).limit(60),
     sb.from('cat_follow_counts').select('cat_id, follow_count'),
@@ -238,6 +238,12 @@ async function loadAll() {
   state.igPosts = igPosts.data || [];
   state.followCounts = {};
   (counts.data || []).forEach(r => { state.followCounts[r.cat_id] = r.follow_count; });
+  // 深リンク（?cat=）の猫が最新100匹に入っていない場合は個別に取得
+  const wantCat = new URLSearchParams(location.search).get('cat');
+  if (wantCat && !state.cats.find(c => c.id === wantCat)) {
+    const { data } = await sb.from('cats').select('id, organization_id, name, species, sex, age_text, color_pattern, message, personality, medical_notes, next_medical_date, image_url, video_url, is_kitten, is_urgent, status, target_amount, current_amount, created_at').eq('id', wantCat).eq('is_public', true);
+    if (data && data[0]) state.cats.push(data[0]);
+  }
   state.loaded = true;
   buildFeed();
 }
