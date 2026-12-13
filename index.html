@@ -703,7 +703,7 @@ else renderFeed();
 }
 
 /* ---------- 認証 ---------- */
-function openAuth() { const m = document.getElementById('authModal'); m.classList.remove('hidden'); m.classList.add('flex');}
+function openAuth() { location.href = 'login.html?back=' + encodeURIComponent(location.href); }
 function closeAuth() { const m = document.getElementById('authModal'); m.classList.add('hidden'); m.classList.remove('flex');}
 document.getElementById('loginBtn').addEventListener('click', openAuth);
 function authMsg(text, ok) {
