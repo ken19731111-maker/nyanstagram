@@ -1,0 +1,87 @@
+<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RescueCatでログイン</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+body{font-family:sans-serif;background:#fff8f0;color:#5b4636;margin:0;padding:16px;display:flex;justify-content:center}
+.card{background:#fff;border-radius:20px;padding:24px;max-width:420px;width:100%;box-shadow:0 4px 16px rgba(0,0,0,.08);margin-top:40px}
+h1{font-size:22px;text-align:center}label{display:block;font-size:13px;margin:12px 0 4px}
+input{width:100%;padding:12px;border:1px solid #e8d5c4;border-radius:10px;box-sizing:border-box}
+button{background:linear-gradient(90deg,#ffb36b,#ff8fab);color:#fff;border:0;border-radius:999px;padding:14px;width:100%;font-size:16px;font-weight:bold;margin-top:16px;cursor:pointer}
+.sub{background:#fff;color:#e07856;border:2px solid #ffb36b}
+.note{font-size:12px;color:#a88;text-align:center}
+.code{font-size:32px;font-weight:bold;letter-spacing:4px;text-align:center;background:#fff3e6;border-radius:12px;padding:16px;margin:12px 0}
+.sec{display:none}.sec.show{display:block}.err{color:#d33;font-size:13px}
+</style></head><body><div class="card">
+<div class="sec show" id="login">
+<h1>🐾 RescueCatでログイン</h1>
+<p class="note">ログインが共通ページになりました。パスワードは今まで通りです。</p>
+<label>メールアドレス</label><input type="email" id="email" autocomplete="email">
+<label>パスワード</label><input type="password" id="password" autocomplete="current-password">
+<p class="err" id="err"></p>
+<button id="btn-login">ログイン</button>
+<button class="sub" id="btn-signup">新規登録</button>
+<p class="note"><a href="#" id="link-reset">パスワードを忘れた方はこちら</a></p></div>
+<div class="sec" id="code">
+<h1>LINE連携</h1>
+<p>LINEの「管理人」に、このコードを送ってください。</p>
+<div class="code" id="code-num">------</div>
+<button id="btn-line">LINE連携（LINEで送る）</button>
+<button class="sub" id="btn-reissue">コードを再発行</button>
+<button class="sub" id="btn-back">戻る（連携済み・連携しない）</button>
+<p class="note">コードの有効期限は30分です</p></div>
+<div class="sec" id="msg"><h1 id="msg-title"></h1><p id="msg-body"></p>
+<button class="sub" onclick="location.reload()">戻る</button></div>
+</div>
+<script>
+const SUPABASE_URL='https://fknneasutspaonhvmsae.supabase.co';
+const SUPABASE_ANON_KEY='sb_publishable_bXjpXwx8EY2PBn3E6FqT8A_3s18sjFJ';
+const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+const ALLOWED=['https://rescue-cat-app.pages.dev','https://nyanbox-support.pages.dev','https://nyanstagram.pages.dev','https://joutokai-calendar.pages.dev','https://rescue-ops.netlify.app'];
+const params=new URLSearchParams(location.search);
+let back=params.get('back')||'https://nyanstagram.pages.dev/';
+try{const u=new URL(back); if(!ALLOWED.includes(u.origin)) back='https://nyanstagram.pages.dev/';}catch(e){back='https://nyanstagram.pages.dev/';}
+const $=id=>document.getElementById(id);
+function show(id){document.querySelectorAll('.sec').forEach(s=>s.classList.remove('show'));$(id).classList.add('show');}
+async function issueCode(){
+  const {data,error}=await sb.rpc('line_issue_my_code');
+  if(error||!data){$('code-num').textContent='------';return null;}
+  $('code-num').textContent=data; return data;
+}
+async function afterLogin(){
+  show('code'); await issueCode();
+}
+$('btn-login').onclick=async()=>{
+  const {error}=await sb.auth.signInWithPassword({email:$('email').value,password:$('password').value});
+  if(error){$('err').textContent='ログインできませんでした。メールアドレスとパスワードを確認してください。';return;}
+  afterLogin();
+};
+$('btn-signup').onclick=async()=>{
+  const {error}=await sb.auth.signUp({email:$('email').value,password:$('password').value,
+    options:{emailRedirectTo:location.origin+location.pathname+'?back='+encodeURIComponent(back)}});
+  if(error){$('err').textContent=error.message;return;}
+  $('msg-title').textContent='確認メールを送りました';
+  $('msg-body').textContent='メール内のリンクを押して、登録を完了してください。';
+  show('msg');
+};
+$('link-reset').onclick=async(e)=>{e.preventDefault();
+  if(!$('email').value){$('err').textContent='メールアドレスを入力してください。';return;}
+  await sb.auth.resetPasswordForEmail($('email').value,{redirectTo:location.origin+location.pathname+'?back='+encodeURIComponent(back)});
+  $('msg-title').textContent='再設定メールを送りました';
+  $('msg-body').textContent='メール内のリンクからパスワードを設定してください。';
+  show('msg');
+};
+$('btn-reissue').onclick=issueCode;
+$('btn-line').onclick=()=>{
+  const code=$('code-num').textContent;
+  location.href='https://line.me/R/oaMessage/@863iueod/?'+encodeURIComponent(code);
+};
+$('btn-back').onclick=async()=>{
+  const {data:{session}}=await sb.auth.getSession();
+  if(session && new URL(back).origin!==location.origin){
+    const h='#access_token='+session.access_token+'&refresh_token='+session.refresh_token;
+    location.href=back+h;
+  }else location.href=back;
+};
+// メール確認・再設定から戻ってきた場合
+sb.auth.getSession().then(({data:{session}})=>{ if(session) afterLogin(); });
+</script></body></html>
