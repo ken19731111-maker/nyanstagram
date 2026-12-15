@@ -813,5 +813,67 @@ if (org) { renderOrgPage(org); return;}
 showView('feed');
 })();
 </script>
+<!-- 困ったボタン FAQ (2026-12-15, AIなし) -->
+<style>
+#faqBtn{position:fixed;right:14px;bottom:14px;z-index:9999;display:flex;align-items:center;gap:6px;background:#f59e0b;color:#fff;border:none;border-radius:999px;padding:8px 14px 8px 8px;font-weight:800;font-size:14px;box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer}
+#faqBtn .cat{font-size:26px;line-height:1;background:#fff;border-radius:50%;width:38px;height:38px;display:flex;align-items:center;justify-content:center}
+#faqPanel{position:fixed;right:12px;bottom:76px;z-index:9999;width:min(92vw,360px);max-height:72vh;background:#fff;border-radius:18px;box-shadow:0 10px 32px rgba(0,0,0,.28);display:none;flex-direction:column;overflow:hidden;font-family:sans-serif}
+#faqPanel.open{display:flex}
+#faqHead{background:#fff7ed;padding:12px 14px;font-weight:800;color:#9a3412;display:flex;justify-content:space-between;align-items:center}
+#faqSearch{margin:10px 12px 4px;padding:9px 12px;border:1px solid #e7e5e4;border-radius:999px;font-size:14px;width:calc(100% - 24px);box-sizing:border-box}
+#faqList{overflow-y:auto;padding:8px 12px 14px}
+.faqQ{display:block;width:100%;text-align:left;background:#fff7ed;border:1px solid #fed7aa;border-radius:12px;padding:10px 12px;margin:6px 0;font-size:14px;font-weight:700;color:#44403c;cursor:pointer}
+.faqA{display:none;background:#fafaf9;border-radius:12px;padding:10px 12px;margin:0 0 8px;font-size:13.5px;line-height:1.7;color:#44403c}
+.faqA.open{display:block}
+.faqA a{color:#ea580c;font-weight:700}
+#faqFoot{padding:10px 14px;border-top:1px solid #f5f5f4;font-size:12.5px;color:#78716c;line-height:1.6}
+</style>
+<button id="faqBtn" aria-label="困ったときの案内"><span class="cat">🐱</span>困った？</button>
+<div id="faqPanel" role="dialog" aria-label="よくある質問">
+  <div id="faqHead"><span>🐱 にゃんコンシェルジュ</span><button id="faqClose" style="border:none;background:none;font-size:18px;cursor:pointer">✕</button></div>
+  <input id="faqSearch" type="search" placeholder="キーワードで探す（例：ログイン）">
+  <div id="faqList"></div>
+  <div id="faqFoot">答えが見つからないときは、運営へメール（ken.c.1173.surf@gmail.com）か、LINE公式「管理人」へどうぞ。</div>
+</div>
+<script>
+(function(){
+var FAQ=[
+["にゃんスタグラムって何？","保護ねこだけが流れるタイムラインです。団体の物資募集・近況・お礼が自動で流れ、気になった猫を物資・支援金・里親でそのまま応援できます。"],
+["見るだけでも使える？登録は必要？","見るだけなら登録は不要です。投稿の紹介や猫のフォローには、ログイン（無料登録）が必要です。"],
+["ログイン・新規登録の方法は？","右上の「ログイン」から共通ログインページへ進みます。メールアドレスとパスワードで登録し、確認メールを開くと完了です。アカウントは5サイト共通です。<br><a href='login.html'>共通ログインページへ</a>"],
+["パスワードを忘れたら？","共通ログインページのパスワード再設定から、新しいパスワードを設定できます。パスワードは5サイト共通なので、変更すると全サイトで変わります。"],
+["自分のInstagram投稿を紹介したい","ログイン後、投稿欄でカテゴリ（里親募集・譲渡会・サンクス）を選び、自分のInstagram投稿URLを貼るだけです。紹介するのは自分の投稿だけにしてください（他の団体の投稿は無断で紹介しないでください）。"],
+["投稿が自動で載る「インスタ連携」とは？","団体向けの半自動連携です。同意したうえで新しいInstagram投稿が検出され、LINEで「載せますか？」と確認が届きます。選んだ投稿だけが載ります。手動投稿も今まで通りできます。"],
+["LINE連携はどうやるの？","①共通ログインページでログイン ②表示される連携コードを確認 ③「LINE連携（LINEで送る）」ボタンを押すとLINEが開くので、そのまま送信。コードは30分有効・1回だけ使えます。"],
+["LINEの「管理人」で何ができる？","登録や投稿などの入力を、LINEのやり取りで手伝います。内容を確認してから実行するので、勝手に投稿されることはありません。詳しい編集はサイト側でどうぞ。"],
+["里親になりたい・応募したい","気になる猫の「里親」ボタンからRescuCatへ進み、応募フォームに入力してください。応募内容は団体へ届きます（LINE連携済みの団体にはLINE通知も届きます）。"],
+["物資で応援したい","猫や団体の「物資」ボタンから、にゃんボックスの公開ページへ進めます。ほしい物資を見て、Amazon・楽天の検索リンクから購入・送付できます。"],
+["支援金で応援したい（推し活）","RescuCatで推しネコを選んで支援できます。支援は猫のごはん代・医療費などに使われ、近況報告で様子が見られます。"],
+["譲渡会の予定を知りたい・載せたい","<a href='https://joutokai-calendar.pages.dev/' target='_blank' rel='noopener'>譲渡会カレンダー</a>で日程が見られます。掲載は登録なしでも申し込めます（運営の確認後、公開されます）。登録団体は写真付きで掲載できます。"],
+["団体として登録したい","まず共通ログインでアカウントを作り、LINE連携まで済ませるのがおすすめです。猫や団体の登録はRescueOpsが入口で、登録した猫はにゃんスタグラムやRescuCatにもつながります。"],
+["猫の写真や情報を直したい","登録したサイト側（RescuCatの管理画面など）で、猫の「情報編集」から直せます。近況報告に写真を付けると、メイン写真も新しいものに変わります。"],
+["他のサイトは何があるの？","RescuCat（支援金・里親）、にゃんボックス（物資）、譲渡会カレンダー（譲渡会の日程）、RescueOps（団体・猫の登録管理）、そしてここ、にゃんスタグラム（投稿の入口）です。ログインは全部共通です。"]
+];
+var list=document.getElementById('faqList');
+function render(q){
+  list.innerHTML='';
+  var n=0;
+  FAQ.forEach(function(item){
+    if(q && (item[0]+item[1]).indexOf(q)===-1) return;
+    n++;
+    var b=document.createElement('button');b.className='faqQ';b.textContent='Q. '+item[0];
+    var a=document.createElement('div');a.className='faqA';a.innerHTML=item[1];
+    b.onclick=function(){a.classList.toggle('open');};
+    list.appendChild(b);list.appendChild(a);
+  });
+  if(!n) list.innerHTML='<p style="font-size:13px;color:#78716c;padding:8px 2px">見つかりませんでした。別の言葉で探すか、下の連絡先へどうぞ。</p>';
+}
+render('');
+document.getElementById('faqSearch').addEventListener('input',function(e){render(e.target.value.trim());});
+var panel=document.getElementById('faqPanel');
+document.getElementById('faqBtn').onclick=function(){panel.classList.toggle('open');};
+document.getElementById('faqClose').onclick=function(){panel.classList.remove('open');};
+})();
+</script>
 </body>
 </html>
