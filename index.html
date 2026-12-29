@@ -239,7 +239,7 @@ async function loadAll() {
     sb.from('cat_updates').select('id, cat_id, message, image_url, video_url, created_at').order('created_at', { ascending: false }).limit(60),
     sb.from('activity_logs').select('id, title, details, content, image_url, volunteer_name, cat_id, organization_id, created_at').eq('type', 'donation').eq('status', 'approved').order('created_at', { ascending: false }).limit(60),
     sb.from('cat_follow_counts').select('cat_id, follow_count'),
-    sb.from('feed_posts').select('id, user_id, display_name, category, ig_url, created_at').order('created_at', { ascending: false }).limit(100),
+    sb.from('feed_posts').select('id, user_id, display_name, category, ig_url, note, created_at').order('created_at', { ascending: false }).limit(100),
   ]);
   state.cats = cats.data || [];
   state.orgs = orgs.data || [];
@@ -395,6 +395,7 @@ return `<article class="card overflow-hidden fade-in">
 </div>
 ${embed}
 <div class="px-4 py-3.5">
+${post.note ? `<p class="text-[.88rem] leading-relaxed mb-3">${esc(post.note)}</p>` : ''}
 <div class="flex items-center gap-2">
 <a class="exit-btn primary flex-1" href="${esc(post.ig_url)}" target="_blank" rel="noopener">${parsed ? parsed.platform : 'Instagram'}で見る・連絡する</a>
 ${canDelete ? `<button class="text-[.72rem] font-bold text-stone-400 border border-stone-200 rounded-full px-3 py-2 bg-white" onclick="deleteFeedPost('${post.id}')">削除</button>` : ''}
@@ -512,6 +513,8 @@ function renderPostBox() {
 <select id="postCategory" class="w-full border border-orange-200 rounded-xl px-3.5 py-2.5 text-sm mt-1 mb-3 bg-[#FFF9F0] outline-none focus:ring-2 focus:ring-orange-200">
 ${Object.keys(IG_CATEGORIES).map(c => `<option value="${c}">${IG_CATEGORIES[c].emoji} ${c}</option>`).join('')}
 </select>
+<label class="text-xs font-bold text-stone-500">ひとこと（任意・200文字まで）</label>
+<input id="postNote" type="text" maxlength="200" placeholder="例：明日12/30 市川市で譲渡会です" class="w-full border border-orange-200 rounded-xl px-3.5 py-2.5 text-sm mt-1 mb-3 bg-[#FFF9F0] outline-none focus:ring-2 focus:ring-orange-200">
 <label class="text-xs font-bold text-stone-500">Instagram・Threadsの投稿URL</label>
 <input id="postUrl" type="url" inputmode="url" placeholder="https://www.instagram.com/p/… または https://www.threads.com/@…/post/…" class="w-full border border-orange-200 rounded-xl px-3.5 py-2.5 text-sm mt-1 mb-3 bg-[#FFF9F0] outline-none focus:ring-2 focus:ring-orange-200">
 <p class="text-[.72rem] text-stone-400 leading-relaxed mb-3">※ 紹介できるのは、あなた自身（自団体）の投稿だけです。他の方の投稿を無断で載せるのはご遠慮ください。</p>
@@ -529,18 +532,19 @@ async function submitFeedPost() {
   const name = document.getElementById('postName').value.trim();
   const category = document.getElementById('postCategory').value;
   const url = document.getElementById('postUrl').value.trim();
+  const note = document.getElementById('postNote').value.trim();
   if (!name) { toast('表示名を入力してください'); return; }
   const parsed = parseIgUrl(url);
   if (!parsed) { toast('InstagramまたはThreadsの投稿URLを貼ってください'); return; }
   const canonicalUrl = parsed.platform === 'Threads' ? parsed.url : 'https://www.instagram.com/' + parsed.kind + '/' + parsed.code + '/';
   const btn = document.getElementById('postSubmitBtn');
   btn.disabled = true; btn.textContent = '投稿中…';
-  const { error } = await sb.from('feed_posts').insert([{ user_id: state.user.id, display_name: name, category, ig_url: canonicalUrl }]);
+  const { error } = await sb.from('feed_posts').insert([{ user_id: state.user.id, display_name: name, category, ig_url: canonicalUrl, note: note || null }]);
   btn.disabled = false; btn.textContent = '投稿する';
   if (error) { toast('投稿できませんでした：' + error.message); return; }
   localStorage.setItem('nyan_poster_name', name);
-  document.getElementById('postUrl').value = '';
-  const { data } = await sb.from('feed_posts').select('id, user_id, display_name, category, ig_url, created_at').order('created_at', { ascending: false }).limit(100);
+  document.getElementById('postUrl').value = ''; document.getElementById('postNote').value = '';
+  const { data } = await sb.from('feed_posts').select('id, user_id, display_name, category, ig_url, note, created_at').order('created_at', { ascending: false }).limit(100);
   state.igPosts = data || [];
   buildFeed();
   state.feedFilter = 'all';
