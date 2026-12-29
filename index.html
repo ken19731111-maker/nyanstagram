@@ -481,6 +481,8 @@ function parseIgUrl(url) {
   if (m) return { platform: 'Instagram', kind: m[1] === 'p' ? 'p' : 'reel', code: m[2] };
   const t = u.match(/^https:\/\/(www\.)?threads\.(com|net)\/(@[A-Za-z0-9._]+)\/post\/([A-Za-z0-9_-]+)/);
   if (t) return { platform: 'Threads', url: 'https://www.threads.com/' + t[3] + '/post/' + t[4] };
+  const s = u.match(/^https:\/\/(www\.)?threads\.(com|net)\/share\/([A-Za-z0-9_-]+)/);
+  if (s) return { platform: 'Threads', url: 'https://www.threads.com/share/' + s[3] };
   return null;
 }
 function postCategoryOf(p) {
