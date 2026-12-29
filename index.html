@@ -520,10 +520,19 @@ ${Object.keys(IG_CATEGORIES).map(c => `<option value="${c}">${IG_CATEGORIES[c].e
 <p class="text-[.72rem] text-stone-400 leading-relaxed mb-3">※ 紹介できるのは、あなた自身（自団体）の投稿だけです。他の方の投稿を無断で載せるのはご遠慮ください。</p>
 <button id="postSubmitBtn" class="brand-bg text-white font-bold rounded-xl w-full py-2.5 text-sm" onclick="submitFeedPost()">投稿する</button>
 </div>`;
+  try {
+    const draft = JSON.parse(localStorage.getItem('nyan_post_draft') || '{}');
+    if (draft.name) document.getElementById('postName').value = draft.name;
+    if (draft.category) document.getElementById('postCategory').value = draft.category;
+    if (draft.note) document.getElementById('postNote').value = draft.note;
+    if (draft.url) document.getElementById('postUrl').value = draft.url;
+  } catch(e) {}
+  const saveDraft = () => { try { localStorage.setItem('nyan_post_draft', JSON.stringify({ name: document.getElementById('postName').value, category: document.getElementById('postCategory').value, note: document.getElementById('postNote').value, url: document.getElementById('postUrl').value })); } catch(e) {} };
+  ['postName','postCategory','postNote','postUrl'].forEach(id => { const el = document.getElementById(id); if (el) { el.addEventListener('input', saveDraft); el.addEventListener('change', saveDraft); } });
   const pending = localStorage.getItem('nyan_pending_ig');
   if (pending) {
     const urlInput = document.getElementById('postUrl');
-    if (urlInput) { urlInput.value = pending; box.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+    if (urlInput) { urlInput.value = pending; saveDraft(); box.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
     localStorage.removeItem('nyan_pending_ig');
   }
 }
@@ -543,7 +552,7 @@ async function submitFeedPost() {
   btn.disabled = false; btn.textContent = '投稿する';
   if (error) { toast('投稿できませんでした：' + error.message); return; }
   localStorage.setItem('nyan_poster_name', name);
-  document.getElementById('postUrl').value = ''; document.getElementById('postNote').value = '';
+  document.getElementById('postUrl').value = ''; document.getElementById('postNote').value = ''; try { localStorage.removeItem('nyan_post_draft'); } catch(e) {}
   const { data } = await sb.from('feed_posts').select('id, user_id, display_name, category, ig_url, note, created_at').order('created_at', { ascending: false }).limit(100);
   state.igPosts = data || [];
   buildFeed();
