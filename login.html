@@ -125,11 +125,39 @@ $('btn-go-session').onclick=goBack;
 $('btn-to-line').onclick=toLine;
 $('btn-line-session').onclick=toLine;
 // すでにログイン済みでも、まず共通ログイン画面を出す（LINE連携へ自動で進まない）。
-// ログイン中であることと、元のサイトへ戻る／LINE連携（任意）の導線だけを添える。
-sb.auth.getSession().then(({data:{session}})=>{
-  if(session){
-    $('session-email').textContent=session.user?session.user.email||'':'';
-    $('session-box').style.display='block';
-  }
+// 「ログイン中です」は、セッションが実際に有効なときだけ出す。
+// 他のサイトでログアウトするとリフレッシュトークンが失効するが、
+// 保存済みセッションだけでは期限内のため残って見える。サーバーで更新を試して確かめ、
+// 失効・期限切れ・確認できない場合は出さず、保存済みセッションも消す。
+function hideSessionBox(){ $('session-box').style.display='none'; $('session-email').textContent=''; }
+sb.auth.onAuthStateChange((event)=>{
+  if(event==='SIGNED_OUT') hideSessionBox();
 });
+(async()=>{
+  try{
+    const {data:{session}}=await sb.auth.getSession();
+    if(!session){ hideSessionBox(); return; }
+    const now=Math.floor(Date.now()/1000);
+    if(session.expires_at && session.expires_at<=now && !session.refresh_token){
+      hideSessionBox();
+      try{ await sb.auth.signOut({scope:'local'}); }catch(e){}
+      return;
+    }
+    // リフレッシュトークンがまだ有効かサーバーで確認する（ログアウト済みなら失敗する）。
+    const r=await Promise.race([
+      sb.auth.refreshSession(),
+      new Promise(res=>setTimeout(()=>res(null),6000))
+    ]);
+    const valid=r && !r.error && r.data && r.data.session;
+    if(!valid){
+      hideSessionBox();
+      try{ await sb.auth.signOut({scope:'local'}); }catch(e){}
+      try{ localStorage.removeItem('sb-fknneasutspaonhvmsae-auth-token'); }catch(e){}
+      return;
+    }
+    const s=r.data.session;
+    $('session-email').textContent=s.user?s.user.email||'':'';
+    $('session-box').style.display='block';
+  }catch(e){ hideSessionBox(); }
+})();
 </script><!-- Cloudflare Pages Analytics --><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "6bbc8e7f3c894648b29e85502802d276"}'></script><!-- Cloudflare Pages Analytics --></body></html>
