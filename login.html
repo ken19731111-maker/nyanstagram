@@ -15,19 +15,30 @@ button{background:linear-gradient(90deg,#ffb36b,#ff8fab);color:#fff;border:0;bor
 <div class="sec show" id="login">
 <h1>🐾 RescueCatでログイン</h1>
 <p class="note">ログインが共通ページになりました。パスワードは今まで通りです。</p>
+<div id="session-box" style="display:none;background:#fff3e6;border-radius:12px;padding:14px;margin:12px 0">
+<p style="margin:0;text-align:center">ログイン中です<br><span id="session-email" style="font-size:13px"></span></p>
+<button id="btn-go-session">元のサイトへ戻る</button>
+<button class="sub" id="btn-line-session">LINE連携する（任意）</button>
+<p class="note">別のアカウントの場合は、下からログインし直してください。</p></div>
 <label>メールアドレス</label><input type="email" id="email" autocomplete="email">
 <label>パスワード</label><input type="password" id="password" autocomplete="current-password">
 <p class="err" id="err"></p>
 <button id="btn-login">ログイン</button>
 <button class="sub" id="btn-signup">新規登録</button>
 <p class="note"><a href="#" id="link-reset">パスワードを忘れた方はこちら</a></p></div>
+<div class="sec" id="done">
+<h1>🐾 ログインできました</h1>
+<p style="text-align:center"><span id="done-email" style="font-size:13px"></span></p>
+<button id="btn-go">元のサイトへ戻る</button>
+<button class="sub" id="btn-to-line">LINE連携する（任意）</button>
+<p class="note">LINE連携しておくと、里親応募などの通知がLINEに届きます。あとからでもできます。</p></div>
 <div class="sec" id="code">
-<h1>LINE連携</h1>
+<h1>LINE連携（任意）</h1>
 <p>LINEの「管理人」に、このコードを送ってください。</p>
 <div class="code" id="code-num">------</div>
 <button id="btn-line">LINE連携（LINEで送る）</button>
 <button class="sub" id="btn-reissue">コードを再発行</button>
-<button class="sub" id="btn-back">戻る（連携済み・連携しない）</button>
+<button class="sub" id="btn-back">元のサイトへ戻る（連携済み・連携しない）</button>
 <p class="note">コードの有効期限は30分です</p></div>
 <div class="sec" id="msg"><h1 id="msg-title"></h1><p id="msg-body"></p>
 <button class="sub" onclick="location.reload()">戻る</button></div>
@@ -47,13 +58,23 @@ async function issueCode(){
   if(error||!data){$('code-num').textContent='------';return null;}
   $('code-num').textContent=data; return data;
 }
-async function afterLogin(){
-  show('code'); await issueCode();
+async function goBack(){
+  const {data:{session}}=await sb.auth.getSession();
+  if(session && new URL(back).origin!==location.origin){
+    const h='#access_token='+session.access_token+'&refresh_token='+session.refresh_token;
+    location.href=back+h;
+  }else location.href=back;
+}
+async function toLine(){ show('code'); await issueCode(); }
+function afterLogin(session){
+  // ログイン直後は元のサイトへ戻るのが本線。LINE連携は任意ボタンから。
+  if(session&&session.user) $('done-email').textContent=session.user.email||'';
+  show('done');
 }
 $('btn-login').onclick=async()=>{
-  const {error}=await sb.auth.signInWithPassword({email:$('email').value,password:$('password').value});
+  const {data,error}=await sb.auth.signInWithPassword({email:$('email').value,password:$('password').value});
   if(error){$('err').textContent='ログインできませんでした。メールアドレスとパスワードを確認してください。';return;}
-  afterLogin();
+  afterLogin(data.session);
 };
 $('btn-signup').onclick=async()=>{
   const {error}=await sb.auth.signUp({email:$('email').value,password:$('password').value,
@@ -75,13 +96,17 @@ $('btn-line').onclick=()=>{
   const code=$('code-num').textContent;
   location.href='https://line.me/R/oaMessage/@863iueod/?'+encodeURIComponent(code);
 };
-$('btn-back').onclick=async()=>{
-  const {data:{session}}=await sb.auth.getSession();
-  if(session && new URL(back).origin!==location.origin){
-    const h='#access_token='+session.access_token+'&refresh_token='+session.refresh_token;
-    location.href=back+h;
-  }else location.href=back;
-};
-// メール確認・再設定から戻ってきた場合
-sb.auth.getSession().then(({data:{session}})=>{ if(session) afterLogin(); });
+$('btn-back').onclick=goBack;
+$('btn-go').onclick=goBack;
+$('btn-go-session').onclick=goBack;
+$('btn-to-line').onclick=toLine;
+$('btn-line-session').onclick=toLine;
+// すでにログイン済みでも、まず共通ログイン画面を出す（LINE連携へ自動で進まない）。
+// ログイン中であることと、元のサイトへ戻る／LINE連携（任意）の導線だけを添える。
+sb.auth.getSession().then(({data:{session}})=>{
+  if(session){
+    $('session-email').textContent=session.user?session.user.email||'':'';
+    $('session-box').style.display='block';
+  }
+});
 </script></body></html>
