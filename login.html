@@ -49,8 +49,9 @@ const SUPABASE_ANON_KEY='sb_publishable_bXjpXwx8EY2PBn3E6FqT8A_3s18sjFJ';
 const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
 const ALLOWED=['https://rescue-cat-app.pages.dev','https://nyanbox-support.pages.dev','https://nyanstagram.pages.dev','https://joutokai-calendar.pages.dev','https://rescue-ops.netlify.app'];
 const params=new URLSearchParams(location.search);
-let back=params.get('back')||'https://nyanstagram.pages.dev/';
-try{const u=new URL(back); if(!ALLOWED.includes(u.origin)) back='https://nyanstagram.pages.dev/';}catch(e){back='https://nyanstagram.pages.dev/';}
+let back=params.get('back')||sessionStorage.getItem('login_back')||document.referrer||'https://nyanstagram.pages.dev/';
+try{const u=new URL(back); if(!ALLOWED.includes(u.origin)||u.pathname.endsWith('/login.html')) back='https://nyanstagram.pages.dev/';}catch(e){back='https://nyanstagram.pages.dev/';}
+try{sessionStorage.setItem('login_back',back);}catch(e){}
 const $=id=>document.getElementById(id);
 function show(id){document.querySelectorAll('.sec').forEach(s=>s.classList.remove('show'));$(id).classList.add('show');}
 async function issueCode(){
@@ -58,12 +59,33 @@ async function issueCode(){
   if(error||!data){$('code-num').textContent='------';return null;}
   $('code-num').textContent=data; return data;
 }
+function storedSession(){
+  // ネットワーク待ちで戻れなくならないよう、保存済みセッションを同期で読む。
+  try{
+    for(let i=0;i<localStorage.length;i++){
+      const k=localStorage.key(i);
+      if(k&&k.startsWith('sb-')&&k.endsWith('-auth-token')){
+        const v=JSON.parse(localStorage.getItem(k));
+        const s=v&&(v.access_token?v:(v.currentSession||null));
+        if(s&&s.access_token&&s.refresh_token) return s;
+      }
+    }
+  }catch(e){}
+  return null;
+}
 async function goBack(){
-  const {data:{session}}=await sb.auth.getSession();
-  if(session && new URL(back).origin!==location.origin){
-    const h='#access_token='+session.access_token+'&refresh_token='+session.refresh_token;
-    location.href=back+h;
-  }else location.href=back;
+  let dest=back;
+  try{
+    let session=storedSession();
+    if(!session){
+      const r=await Promise.race([sb.auth.getSession(),new Promise(res=>setTimeout(()=>res(null),1500))]);
+      session=r&&r.data?r.data.session:null;
+    }
+    if(session && new URL(back).origin!==location.origin){
+      dest=back+'#access_token='+encodeURIComponent(session.access_token)+'&refresh_token='+encodeURIComponent(session.refresh_token);
+    }
+  }catch(e){/* 失敗しても必ず戻る */}
+  location.assign(dest);
 }
 async function toLine(){ show('code'); await issueCode(); }
 function afterLogin(session){
